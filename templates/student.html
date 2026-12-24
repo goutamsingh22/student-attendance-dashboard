@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ student.name }} · Attendance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+  </div>
+
+  <main class="shell">
+    <header class="hero compact-hero">
+      <a class="back-link" href="{{ url_for('index') }}">&larr; Back to dashboard</a>
+      <p class="eyebrow">Student record</p>
+      <h1>{{ student.name }}</h1>
+      <p class="hero-copy"><span class="mono">{{ student.roll_no }}</span> · {{ student.course }}</p>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack" aria-live="polite">
+          {% for category, message in messages %}
+            <p class="flash flash-{{ category }}">{{ message }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <section class="stats-grid" aria-label="Student attendance summary">
+      <article class="stat-card">
+        <p class="stat-label">Present</p>
+        <p class="stat-value">{{ student.present_count }}</p>
+        <p class="stat-note">Days marked present</p>
+      </article>
+      <article class="stat-card">
+        <p class="stat-label">Absent</p>
+        <p class="stat-value">{{ student.absent_count }}</p>
+        <p class="stat-note">Days marked absent</p>
+      </article>
+      <article class="stat-card accent">
+        <p class="stat-label">Attendance %</p>
+        <p class="stat-value">{{ "%.1f"|format(student.percentage) }}%</p>
+        <p class="stat-note">Out of {{ student.total_classes }} class{{ '' if student.total_classes == 1 else 'es' }}</p>
+      </article>
+    </section>
+
+    <section class="panel table-panel">
+      <div class="panel-head row">
+        <div>
+          <p class="panel-tag">History</p>
+          <h2>Attendance records</h2>
+        </div>
+        <p class="muted">{{ records|length }} entr{{ 'y' if records|length == 1 else 'ies' }}</p>
+      </div>
+
+      {% if records %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Status</th>
+                <th>Note</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for record in records %}
+                <tr>
+                  <td data-label="Date"><span class="mono">{{ record.date }}</span></td>
+                  <td data-label="Status">
+                    <span class="badge {{ 'badge-present' if record.status == 'Present' else 'badge-absent' }}">{{ record.status }}</span>
+                  </td>
+                  <td data-label="Note" class="muted">{{ record.note or '—' }}</td>
+                  <td data-label="Action">
+                    <form action="{{ url_for('delete_attendance', record_id=record.id) }}" method="post" class="inline-form" onsubmit="return confirm('Delete this attendance record?');">
+                      <button class="btn btn-danger" type="submit">Delete</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty">
+          <p class="empty-title">No attendance records</p>
+          <p class="muted">Mark attendance from the dashboard to build this student's history.</p>
+        </div>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

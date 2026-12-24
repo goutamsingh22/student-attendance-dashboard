@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Attendance Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+  </div>
+
+  <main class="shell">
+    <header class="hero">
+      <p class="eyebrow">Classroom operations</p>
+      <h1>Student Attendance <span>Dashboard</span></h1>
+      <p class="hero-copy">Track daily attendance, keep student records tidy, and see attendance percentages at a glance.</p>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack" aria-live="polite">
+          {% for category, message in messages %}
+            <p class="flash flash-{{ category }}">{{ message }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <section class="stats-grid" aria-label="Attendance summary">
+      <article class="stat-card">
+        <p class="stat-label">Students</p>
+        <p class="stat-value">{{ summary.students }}</p>
+        <p class="stat-note">Registered in the roster</p>
+      </article>
+      <article class="stat-card">
+        <p class="stat-label">Attendance Records</p>
+        <p class="stat-value">{{ summary.records }}</p>
+        <p class="stat-note">{{ summary.present }} present / {{ summary.absent }} absent</p>
+      </article>
+      <article class="stat-card accent">
+        <p class="stat-label">Average Attendance</p>
+        <p class="stat-value">{{ "%.1f"|format(summary.average) }}%</p>
+        <p class="stat-note">Across all students</p>
+      </article>
+    </section>
+
+    <section class="panel-grid">
+      <article class="panel">
+        <div class="panel-head">
+          <div>
+            <p class="panel-tag">Roster</p>
+            <h2>Add student</h2>
+          </div>
+        </div>
+        <form class="stack-form" action="{{ url_for('add_student') }}" method="post">
+          <label>
+            <span>Full name</span>
+            <input type="text" name="name" maxlength="80" placeholder="e.g. Aanya Patel" required>
+          </label>
+          <label>
+            <span>Roll number</span>
+            <input type="text" name="roll_no" maxlength="30" placeholder="e.g. CS-021" required>
+          </label>
+          <label>
+            <span>Course / class</span>
+            <input type="text" name="course" maxlength="60" placeholder="e.g. Computer Science" required>
+          </label>
+          <button class="btn btn-primary" type="submit">Add student</button>
+        </form>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <div>
+            <p class="panel-tag">Daily log</p>
+            <h2>Mark attendance</h2>
+          </div>
+        </div>
+        <form class="stack-form" action="{{ url_for('mark_attendance') }}" method="post">
+          <label>
+            <span>Student</span>
+            <select name="student_id" required {% if not students %}disabled{% endif %}>
+              <option value="" disabled selected>Select a student</option>
+              {% for student in students %}
+                <option value="{{ student.id }}">{{ student.roll_no }} — {{ student.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <div class="field-row">
+            <label>
+              <span>Date</span>
+              <input type="date" name="date" value="{{ request.args.get('date', today) }}" required>
+            </label>
+            <label>
+              <span>Status</span>
+              <select name="status" required>
+                <option value="Present">Present</option>
+                <option value="Absent">Absent</option>
+              </select>
+            </label>
+          </div>
+          <label>
+            <span>Note (optional)</span>
+            <input type="text" name="note" maxlength="120" placeholder="Late arrival, excused, etc.">
+          </label>
+          <button class="btn btn-primary" type="submit" {% if not students %}disabled{% endif %}>Save attendance</button>
+          {% if not students %}
+            <p class="form-hint">Add a student first to start recording attendance.</p>
+          {% endif %}
+        </form>
+      </article>
+    </section>
+
+    <section class="panel table-panel">
+      <div class="panel-head row">
+        <div>
+          <p class="panel-tag">Overview</p>
+          <h2>Attendance by student</h2>
+        </div>
+        <p class="muted">{{ students|length }} student{{ '' if students|length == 1 else 's' }}</p>
+      </div>
+
+      {% if students %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Roll No.</th>
+                <th>Name</th>
+                <th>Course</th>
+                <th>Present</th>
+                <th>Absent</th>
+                <th>Total</th>
+                <th>Attendance %</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for student in students %}
+                {% set pct = student.percentage %}
+                {% set level = 'good' if pct >= 75 else ('warn' if pct >= 50 else 'low') %}
+                <tr>
+                  <td data-label="Roll No."><span class="mono">{{ student.roll_no }}</span></td>
+                  <td data-label="Name">
+                    <a class="name-link" href="{{ url_for('student_detail', student_id=student.id) }}">{{ student.name }}</a>
+                  </td>
+                  <td data-label="Course">{{ student.course }}</td>
+                  <td data-label="Present">{{ student.present_count }}</td>
+                  <td data-label="Absent">{{ student.absent_count }}</td>
+                  <td data-label="Total">{{ student.total_classes }}</td>
+                  <td data-label="Attendance %">
+                    <div class="percent-cell">
+                      <span class="percent-text">{{ "%.1f"|format(pct) }}%</span>
+                      <div class="meter" aria-hidden="true">
+                        <span class="meter-fill {{ level }}" style="width: {{ pct }}%"></span>
+                      </div>
+                    </div>
+                  </td>
+                  <td data-label="Actions">
+                    <div class="actions">
+                      <a class="btn btn-ghost" href="{{ url_for('student_detail', student_id=student.id) }}">View</a>
+                      <form action="{{ url_for('delete_student', student_id=student.id) }}" method="post" class="inline-form" onsubmit="return confirm('Remove this student and all their attendance records?');">
+                        <button class="btn btn-danger" type="submit">Delete</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty">
+          <p class="empty-title">No students yet</p>
+          <p class="muted">Add your first student using the form above to start tracking attendance.</p>
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="panel table-panel">
+      <div class="panel-head row">
+        <div>
+          <p class="panel-tag">Activity</p>
+          <h2>Recent attendance</h2>
+        </div>
+      </div>
+      {% if recent %}
+        <div class="table-wrap">
+          <table class="compact">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Roll No.</th>
+                <th>Name</th>
+                <th>Status</th>
+                <th>Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for record in recent %}
+                <tr>
+                  <td data-label="Date"><span class="mono">{{ record.date }}</span></td>
+                  <td data-label="Roll No."><span class="mono">{{ record.roll_no }}</span></td>
+                  <td data-label="Name">{{ record.name }}</td>
+                  <td data-label="Status">
+                    <span class="badge {{ 'badge-present' if record.status == 'Present' else 'badge-absent' }}">{{ record.status }}</span>
+                  </td>
+                  <td data-label="Note" class="muted">{{ record.note or '—' }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty small">
+          <p class="muted">Attendance entries will appear here once you start marking them.</p>
+        </div>
+      {% endif %}
+    </section>
+
+    <footer class="footer">
+      <p>Data is stored locally in SQLite. Percentages are calculated as <span class="mono">present / total classes × 100</span>.</p>
+    </footer>
+  </main>
+</body>
+</html>
